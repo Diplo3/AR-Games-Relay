@@ -8,6 +8,25 @@ let choice;
 let pending = false;
 const status = document.querySelector('#status');
 const play = document.querySelector('#play');
+const score = document.createElement('div');
+score.className = 'player-score';
+score.hidden = true;
+score.setAttribute('aria-live', 'polite');
+const scoreLabel = document.createElement('span');
+scoreLabel.textContent = 'Мои баллы';
+const scoreValue = document.createElement('strong');
+scoreValue.textContent = '0';
+score.append(scoreLabel, scoreValue);
+play.before(score);
+let lastScore = 0;
+function updateScore(next) {
+  score.hidden = !next.registered;
+  const points = Number(next.points) || 0;
+  if (points === lastScore) return;
+  scoreValue.textContent = new Intl.NumberFormat('ru-RU').format(points);
+  if (points > lastScore && !matchMedia('(prefers-reduced-motion: reduce)').matches) score.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+  lastScore = points;
+}
 let joining = false;
 const cancelGesture = event => {
   if (event.cancelable && !event.target.closest('input, textarea')) event.preventDefault();
@@ -156,6 +175,7 @@ async function sync() {
     (next.phase === 'vote' && Date.now() >= next.deadline && play.querySelector('.guest-answers'));
   if (state?.roundId !== next.roundId) choice = null;
   state = next;
+  updateScore(next);
   status.textContent = 'На связи';
   if (changed) render();
 }

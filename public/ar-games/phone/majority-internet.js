@@ -17,6 +17,7 @@
       if (message.clientId !== identity) { common = message.state; return; }
       personal = message.state;
       if (!pending) return;
+      if (personal.requestId !== pending.id && (personal.requestId || (!personal.error && !(pending.path === '/join' ? personal.registered : personal.vote === pending.letter)))) return;
       clearTimeout(pending.timer);
       const request = pending;
       pending = null;
@@ -31,12 +32,14 @@
       return Promise.resolve({
         ...common, registered: Boolean(personal.registered),
         vote: personal.roundId === common.roundId ? personal.vote : undefined,
+        points: Number(personal.points) || 0,
       });
     }
     return new Promise((resolve, reject) => {
       const action = path === '/join' ? 'majority.join' : 'majority.vote';
-      if (pending || !client.ready || !client.sendCommand(action, body)) { reject(new Error(connection)); return; }
-      pending = { path, resolve, reject, timer: setTimeout(() => {
+      const id = crypto.randomUUID();
+      if (pending || !client.ready || !client.sendCommand(action, { ...body, requestId: id })) { reject(new Error(connection)); return; }
+      pending = { path, id, letter: body?.letter, resolve, reject, timer: setTimeout(() => {
         pending = null;
         reject(new Error('Ведущий ещё не подтвердил запрос.'));
       }, 8000) };

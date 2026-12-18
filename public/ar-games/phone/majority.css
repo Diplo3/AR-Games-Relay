@@ -65,3 +65,45 @@ h1 { margin: 0 0 15px; font-size: clamp(24px, 6vw, 33px); line-height: 1.15; }
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
   background: #17142c; color: #fff1d2; font-size: 20px; text-align: center; padding: 20px;
 }
+
+/* Lightweight mobile depth and response feedback, without additional assets. */
+.player-score:not([hidden]) {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 12px; padding: 8px 12px; border-radius: 12px;
+  background: linear-gradient(135deg,#3b3264,#211c41); border: 1px solid #7d6ca8;
+  color: #e8defc;
+}
+.player-score strong { font-size: 24px; color: #ffd675; font-variant-numeric: tabular-nums; }
+.guest {
+  background: radial-gradient(ellipse at 50% 0%, #3b315d 0%, #242046 42%, #1c193b 100%);
+  box-shadow: inset 0 1px #b5a3e344, 0 10px 24px #08061755;
+}
+.guest-answers button {
+  background: linear-gradient(160deg, #ffffff35, transparent 55%), var(--answer);
+  border-top-color: #ffffff60;
+  box-shadow: 0 3px 4px #0f0b2766, inset 0 1px #ffffff38;
+  transition: transform 110ms ease, filter 130ms ease, box-shadow 130ms ease;
+}
+.guest-answers button:active, .confirm:active { transform: scale(.98); }
+.guest-answers button[aria-pressed=true] {
+  box-shadow: 0 0 0 2px #ffd67555, 0 4px 10px #0e0b2d80;
+  filter: saturate(1.08) brightness(1.04);
+}
+.guest-answers button::after { transition: background 130ms ease; }
+.confirm {
+  background: linear-gradient(180deg,#ffe6a4,#ffd16a);
+  border-bottom: 3px solid #ca8b34; box-shadow: inset 0 1px #fff3cc,0 3px 6px #0b092969;
+  transition: transform 110ms ease, opacity 130ms ease;
+}
+.guest-result {
+  background: linear-gradient(155deg,#ffffff32,transparent 58%),var(--answer);
+  box-shadow: 0 3px 0 var(--answer-shadow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #play > h1, .guest-answers, .guest-result-grid { animation: phone-enter 180ms ease-out both; }
+  .guest-result.result-featured { animation: phone-enter 220ms ease-out both; }
+}
+@keyframes phone-enter { from { opacity: .35; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .guest-answers button,.confirm { transition: none; }
+}
