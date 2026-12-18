@@ -109,3 +109,6 @@ h1 { margin: 0 0 15px; font-size: clamp(24px, 6vw, 33px); line-height: 1.15; }
 }
 
 body, body * { word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }
+
+.phone-round-info { color: #e7e1fb; text-align: center; font-size: .9rem; line-height: 1.25; padding: 4px 8px; }
+.phone-round-info[hidden] { display: none; }

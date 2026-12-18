@@ -33,6 +33,7 @@
         ...common, registered: Boolean(personal.registered),
         vote: personal.roundId === common.roundId ? personal.vote : undefined,
         points: Number(personal.points) || 0,
+        eliminated: Boolean(personal.eliminated),
       });
     }
     return new Promise((resolve, reject) => {

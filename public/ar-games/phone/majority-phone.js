@@ -18,6 +18,23 @@ const scoreValue = document.createElement('strong');
 scoreValue.textContent = '0';
 score.append(scoreLabel, scoreValue);
 play.before(score);
+const roundInfo = document.createElement('div');
+roundInfo.className = 'phone-round-info';
+roundInfo.hidden = true;
+play.before(roundInfo);
+function updateRoundInfo(next) {
+  const display = next.phoneDisplay;
+  const labels = [];
+  if (next.registered && display && next.phase !== 'lobby') {
+    if (display.round !== 'off' && display.current) labels.push('Раунд ' + display.current + (display.round === 'full' ? ' / ' + display.total : ''));
+    if (display.count === 'connected') labels.push('Подключены: ' + next.connected);
+    if (display.count === 'answered') labels.push('Ответили: ' + next.answered);
+    if (display.count === 'progress') labels.push('Ответили: ' + next.answered + ' / ' + next.connected);
+  }
+  roundInfo.hidden = !labels.length;
+  const caption = labels.join(' · ');
+  if (roundInfo.textContent !== caption) roundInfo.textContent = caption;
+}
 let lastScore = 0;
 function updateScore(next) {
   score.hidden = !next.registered;
@@ -129,7 +146,11 @@ function render() {
       cards.append(card);
     }
     play.replaceChildren(node('h1', 'Результат раунда'), cards);
+    if (state.mode === 'elimination') play.append(node('p', state.eliminated ? 'Дальше вы зритель этого режима.' : 'Вы остались в игре.', 'waiting'));
     return;
+  }
+  if (state.mode === 'elimination' && state.eliminated) {
+    play.replaceChildren(node('h1', 'Вы зритель этого режима', 'waiting')); return;
   }
   if (state.vote || state.phase !== 'vote' || Date.now() >= state.deadline) {
     play.replaceChildren(node('h1', state.vote ? 'Ответ принят' : 'Голосование закрыто', 'waiting'));
@@ -171,11 +192,12 @@ async function sync() {
       next = await call('/state');
     } finally { joining = false; }
   }
-  const changed = !state || JSON.stringify(next.registration) !== JSON.stringify(state.registration) || ['registered', 'roundId', 'phase', 'vote'].some(key => next[key] !== state[key]) ||
+  const changed = !state || JSON.stringify(next.registration) !== JSON.stringify(state.registration) || ['registered', 'roundId', 'phase', 'vote', 'eliminated'].some(key => next[key] !== state[key]) ||
     (next.phase === 'vote' && Date.now() >= next.deadline && play.querySelector('.guest-answers'));
   if (state?.roundId !== next.roundId) choice = null;
   state = next;
   updateScore(next);
+  updateRoundInfo(next);
   status.textContent = 'На связи';
   if (changed) render();
 }
