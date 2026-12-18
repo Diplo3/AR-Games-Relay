@@ -107,3 +107,5 @@ h1 { margin: 0 0 15px; font-size: clamp(24px, 6vw, 33px); line-height: 1.15; }
 @media (prefers-reduced-motion: reduce) {
   .guest-answers button,.confirm { transition: none; }
 }
+
+body, body * { word-break: normal !important; overflow-wrap: normal !important; hyphens: none !important; }
