@@ -1,0 +1,168 @@
+'use strict';
+
+const room = new URLSearchParams(location.search).get('room') || '';
+const key = 'majority:lan:' + room;
+let token = sessionStorage.getItem(key) || '';
+let state;
+let choice;
+let pending = false;
+const status = document.querySelector('#status');
+const play = document.querySelector('#play');
+let joining = false;
+const cancelGesture = event => {
+  if (event.cancelable && !event.target.closest('input, textarea')) event.preventDefault();
+};
+for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu', 'selectstart', 'dragstart']) {
+  document.addEventListener(type, cancelGesture, { passive: false });
+}
+for (const type of ['touchstart', 'touchmove']) {
+  document.addEventListener(type, event => {
+    if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+}
+const phone = document.querySelector('.guest');
+const portraitNotice = document.createElement('div');
+portraitNotice.className = 'portrait-notice';
+portraitNotice.textContent = 'Поверните телефон вертикально';
+portraitNotice.setAttribute('role', 'status');
+document.body.append(portraitNotice);
+function checkOrientation() {
+  const landscape = screen.orientation?.type ? screen.orientation.type.startsWith('landscape')
+    : typeof window.orientation === 'number' ? Math.abs(window.orientation) === 90 : screen.width > screen.height;
+  const blocked = navigator.maxTouchPoints > 0 && landscape;
+  portraitNotice.hidden = !blocked;
+  phone.inert = blocked;
+}
+screen.orientation?.addEventListener?.('change', checkOrientation);
+window.addEventListener('orientationchange', checkOrientation);
+window.addEventListener('resize', checkOrientation);
+document.addEventListener('pointerup', () => {
+  if (navigator.maxTouchPoints > 0) screen.orientation?.lock?.('portrait').catch(() => {});
+}, { once: true });
+checkOrientation();
+
+
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+async function call(path, body) {
+  if (window.majorityInternet) return window.majorityInternet(path, body);
+  const url = new URL(path, location.origin);
+  url.searchParams.set('room', room);
+  const response = await fetch(url, {
+    method: body ? 'POST' : 'GET',
+    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Нет связи с ведущим.');
+  return data;
+}
+
+function registration() {
+  const form = node('form', '', 'guest-registration');
+  form.append(node('h1', 'Вход в игру'));
+  for (const [field, caption] of [['name', 'Фамилия и имя'], ['team', 'Команда']]) {
+    if (!state.registration[field]) continue;
+    const label = node('label', caption);
+    const input = node('input');
+    input.name = field;
+    input.maxLength = field === 'name' ? 80 : 48;
+    input.required = field === 'name';
+    label.append(input);
+    form.append(label);
+  }
+  const submit = node('button', 'Войти в игру', 'confirm');
+  form.append(submit);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    try {
+      ({ token } = await call('/join', Object.fromEntries(new FormData(form))));
+      sessionStorage.setItem(key, token);
+      await sync();
+    } catch (error) { status.textContent = error.message; submit.disabled = false; }
+  });
+  return form;
+}
+
+function render() {
+  if (!state.registered) {
+    if (!state.registration.name && !state.registration.team) {
+      play.replaceChildren(node('h1', 'Подключение к игре…', 'waiting'));
+      return;
+    }
+    play.replaceChildren(registration());
+    return;
+  }
+  if (state.phase === 'lobby') { play.replaceChildren(node('h1', 'Ждём начала игры', 'waiting')); return; }
+  if (state.phase === 'result') {
+    const cards = node('div', '', 'guest-result-grid');
+    for (const answer of state.results.entries) {
+      const selected = state.results.winners.includes(answer.letter);
+      const card = node('article', '', 'guest-result tone-' + answer.letter + (selected ? ' result-featured' : ''));
+      card.append(node('strong', answer.percent + '%'), node('span', answer.text));
+      cards.append(card);
+    }
+    play.replaceChildren(node('h1', 'Результат раунда'), cards);
+    return;
+  }
+  if (state.vote || state.phase !== 'vote' || Date.now() >= state.deadline) {
+    play.replaceChildren(node('h1', state.vote ? 'Ответ принят' : 'Голосование закрыто', 'waiting'));
+    return;
+  }
+  const list = node('div', '', 'guest-answers');
+  const submit = node('button', 'Подтвердить ответ', 'confirm');
+  submit.disabled = !choice || pending;
+  for (const answer of state.options) {
+    const button = node('button', '', 'tone-' + answer.letter + ' text-only');
+    button.append(node('span', answer.letter, 'letter'), node('strong', answer.text));
+    button.setAttribute('aria-pressed', String(choice === answer.letter));
+    button.addEventListener('click', () => {
+      choice = answer.letter;
+      for (const option of list.children) option.setAttribute('aria-pressed', String(option === button));
+      submit.disabled = pending;
+    });
+    list.append(button);
+  }
+  submit.addEventListener('click', async () => {
+    if (!choice || pending) return;
+    pending = submit.disabled = true;
+    try {
+      await call('/vote', { roundId: state.roundId, letter: choice });
+      await sync();
+    } catch (error) { status.textContent = error.message; }
+    finally { pending = false; if (submit.isConnected) submit.disabled = false; }
+  });
+  play.replaceChildren(node('h1', state.question), list, submit);
+}
+
+async function sync() {
+  let next = await call('/state');
+  if (!next.registered && !next.registration.name && !next.registration.team && !joining) {
+    joining = true;
+    try {
+      ({ token } = await call('/join', {}));
+      sessionStorage.setItem(key, token);
+      next = await call('/state');
+    } finally { joining = false; }
+  }
+  const changed = !state || JSON.stringify(next.registration) !== JSON.stringify(state.registration) || ['registered', 'roundId', 'phase', 'vote'].some(key => next[key] !== state[key]) ||
+    (next.phase === 'vote' && Date.now() >= next.deadline && play.querySelector('.guest-answers'));
+  if (state?.roundId !== next.roundId) choice = null;
+  state = next;
+  status.textContent = 'На связи';
+  if (changed) render();
+}
+
+async function poll() {
+  try { await sync(); }
+  catch (error) { status.textContent = error.message; }
+  setTimeout(poll, 1000);
+}
+poll();
