@@ -22,9 +22,25 @@ function createRelay() {
   if(r.presenceTimer)return;
   r.presenceTimer=setTimeout(()=>{
    r.presenceTimer=null;
-   const common={type:'room_stats',players:[...r.devices.values()].filter(d=>d.online).length,clients:r.sockets.size,hostOnline:!!host(r),epoch,serverTs:Date.now()};
-   const playerPayload=JSON.stringify(common),hostPayload=JSON.stringify({...common,devices:[...r.devices.values()].map(d=>({...d}))});
-   for(const w of r.sockets)sendRaw(w,w.role==='host'?hostPayload:playerPayload);
+   const summary = {
+    type: 'room_stats',
+    players: [...r.devices.values()].filter(device => device.online).length,
+    clients: r.sockets.size,
+    hostOnline: !!host(r),
+    epoch
+   };
+   const summaryKey = JSON.stringify(summary);
+   const current = { ...summary, serverTs: Date.now() };
+   const playerPayload = JSON.stringify(current);
+   for (const socket of r.sockets) {
+    if (socket.readyState !== WebSocket.OPEN) continue;
+    if (socket.role === 'host') {
+     send(socket, { ...current, devices: [...r.devices.values()] });
+    } else if (socket.lastRoomStats !== summaryKey) {
+     sendRaw(socket, playerPayload);
+     socket.lastRoomStats = summaryKey;
+    }
+   }
   },100);
  }
  function cleanup(w) {
@@ -58,6 +74,7 @@ function createRelay() {
      let d=r.devices.get(id);if(!d)r.devices.set(id,d={clientId:id,accepted:0,received:0,duplicates:0,reconnects:0,pending:0});else d.reconnects++;
      Object.assign(d,{team:w.team,online:true,lastSeen:Date.now(),gameId,capabilities});
     }
+    w.lastRoomStats = undefined;
     r.sockets.add(w);r.touched=Date.now();send(w,{type:'joined',room:code,role,clientId:id,team:w.team,gameId,epoch,protocol:3,retentionMs,serverTs:Date.now()});
     if(role==='player')for(const snapshot of r.gameStates.values())if(snapshot.gameId===gameId&&(snapshot.team===null||snapshot.team===w.team)&&(!snapshot.clientId||snapshot.clientId===w.clientId))send(w,{type:'game_state',...snapshot,serverTs:Date.now()});
     presence(r);
