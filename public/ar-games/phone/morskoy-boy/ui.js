@@ -74,10 +74,10 @@ function phoneLoading(text){
 function mobile(){
  const t=g.me,d=g.teams[t]
  const mast='<div class="phone-mast">'+logo+'<span class="phone-link '+(online?'':'offline')+'">'+(online?'В сети':'Нет связи')+'</span></div>'
- const frame=(title,body,kind='')=>mast+'<section class="phone-play '+kind+'"><h2>'+title+'</h2>'+body+'</section>'
+ const frame=(title,body,kind='')=>mast+'<div class="phone-play '+kind+'"><h2>'+title+'</h2>'+body+'</div>'
  const back=btn('field','Вернуться к бою')
- if(!d)return '<div class="phone-welcome">'+logo+'</div><div class="phone-bottom"><h2>Выберите команду</h2>'+nav(...names.map((l,i)=>btn('join'+i,l+' · '+g.count[i],i===0)))+'</div>'
- if(g.phase==='setup')return mast+phoneSetup(t)
+ if(!d)return '<div class="phone-welcome">'+logo+'<h2>Выберите команду</h2>'+nav(...names.map((l,i)=>btn('join'+i,l+' · '+g.count[i],i===0)))+'</div>'
+ if(g.phase==='setup')return mast+'<div class="phone-setup">'+phoneSetup(t)+'</div>'
  if(stats||g.phase==='end')return frame(g.phase==='end'?status():'Статистика','<div class="phone-results">'+(g.phase==='end'?winner():'<img class="prize" src="cup.png" alt="Кубок">')+stat()+'</div>'+(g.phase==='end'?'':back),'phone-summary')
  if(own)return frame('Свой флот','<p>В строю '+left(t)+' из '+d.total+' · Потоплено '+d.dead.length+'</p>'+grid(t,true)+back)
  const turn=g.phase==='battle'&&t===g.turn?'Ваш ход':status()
