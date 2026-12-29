@@ -41,7 +41,7 @@ function grid(t,reveal){
 }
 function stat(){
  let a=g.teams.slice().reverse()
- const headings=phone?row('<b>'+names[0]+'</b>','<em>'+names[1]+'</em>'):'<div class="score score-heading"><b class="'+(names[0].length>12?'long-name':'')+'">'+names[0]+'</b><em class="'+(names[1].length>12?'long-name':'')+'">'+names[1]+'</em></div>'
+ const headings=phone?'<div class="score score-heading"><b>'+names[0]+'</b><em>'+names[1]+'</em></div>':'<div class="score score-heading"><b class="'+(names[0].length>12?'long-name':'')+'">'+names[0]+'</b><em class="'+(names[1].length>12?'long-name':'')+'">'+names[1]+'</em></div>'
  return headings+['Выстрелы','Попадания','Точность','Потоплено'].map((l,i)=>{
  let r=a.map(d=>[d.shots.length,d.hits.length,Math.round(100*d.hits.length/(d.shots.length||1))+'%',d.dead.length][i])
  return '<div class="score"><b>'+r[0]+'</b>'+l+'<em>'+r[1]+'</em></div>'}).join('')
@@ -62,27 +62,28 @@ function scene(){
  if(g.scene==='qr')return '<div class="splash stage-connect"><img class="stage-qr" alt="QR-код подключения" src="'+g.code+'"><span>'+(g.qrKind==='wifi'?'Подключитесь к сети':'Сканируйте QR-код')+'</span></div>'
  if(g.scene==='rules')return '<div class="rule-cards">'+rules.map(([title,copy],i)=>'<div class="rule-card"><img src="rule-'+(i+1)+(i===2?'-clean':'')+'.png" alt=""><h2>'+title+'</h2><p>'+copy+'</p></div>').join('')+'</div>'
  if(g.scene==='stats'||g.phase==='end')return '<div class="splash final nautical-final">'+(g.phase==='end'?winner():'<img class="prize" src="cup.png">')+'<div><h2>'+(g.phase==='end'?status():'Статистика')+'</h2>'+stat()+'</div></div>'
- if(g.phase==='paused')return '<div class="splash">Пауза</div>'
  if(g.phase==='task')return '<div class="banner">'+status()+'</div>'+(g.item?media(g.item,g.page):'<div class="splash">Задание ведущего</div>')
  if(g.phase==='setup'&&guest)return home
  let setup=g.phase==='setup'
  if(setup)return setupScene()
- return '<div class="banner">'+status()+'</div><div class="scene">'+g.teams.map((d,t)=>'<div><h2>'+names[t]+'</h2>'+grid(t,setup&&edit===t)+'<label>'+(setup?g.ready[t]?'Готово':edit===t?'Расставьте корабли':'Флот скрыт':'В строю '+left(t)+' из '+d.total)+'</label></div>').join('')+'</div><div class="mid"><img src="icon.png">'+(setup?'Флот<br>'+names[edit]:aim>=0?'Прицел<big>'+coord(aim)+'</big>':g.last?'<big>'+coord(g.last.k)+'</big>'+g.last.result:'Первый ход')+'</div>'
+ return '<div class="banner">'+(g.phase==='paused'?'Ход · '+names[g.turn]:status())+'</div><div class="scene">'+g.teams.map((d,t)=>'<div><h2>'+names[t]+'</h2>'+grid(t,setup&&edit===t)+'<label>'+(setup?g.ready[t]?'Готово':edit===t?'Расставьте корабли':'Флот скрыт':'В строю '+left(t)+' из '+d.total)+'</label></div>').join('')+'</div><div class="mid"><img src="icon.png">'+(setup?'Флот<br>'+names[edit]:aim>=0?'Прицел<big>'+coord(aim)+'</big>':g.last?'<big>'+coord(g.last.k)+'</big>'+g.last.result:'Первый ход')+'</div>'+(g.phase==='paused'?'<div class="pause-veil" role="status">Пауза</div>':'')
 }
 function phoneLoading(text){
  return '<div class="phone-loading">'+logo+'<div class="phone-loader" aria-hidden="true"></div><p>'+escape(text)+'</p></div>'
 }
 function mobile(){
  const t=g.me,d=g.teams[t]
- const net='<footer class="phone-link '+(online?'':'offline')+'">'+(online?'В сети':'Нет связи')+'</footer>'
- const bottom=html=>'<div class="phone-bottom">'+html+'</div>'+net
- if(!d)return '<div class="phone-welcome">'+logo+'</div>'+bottom('<h2>Выберите команду</h2>'+nav(...names.map((l,i)=>btn('join'+i,l+' · '+g.count[i],i===0))))
- if(stats||g.phase==='end')return '<div class="phone-results">'+winner()+stat()+'</div>'+bottom('<h2>'+status()+'</h2>'+(g.phase==='end'?'':btn('stats','К полям')))
- if(g.phase==='setup')return phoneSetup(t)+net
- const target=aim>=0?'Цель · '+coord(aim):g.last?coord(g.last.k)+' · '+g.last.result:status()
- return '<div class="phone-fields'+(own?' own-focus':'')+'"><div><b>Свой флот</b>'+grid(t,true)+'</div><div><b>'+names[1-t]+'</b>'+grid(1-t,false)+'</div></div>'+
- bottom(nav(btn('own','Свой флот',own),btn('other','Цель',!own),btn('stats','Статистика'))+
- '<div class="phone-turn"><h3>'+status()+'</h3><p>'+target+'</p></div>'+
+ const mast='<div class="phone-mast">'+logo+'<span class="phone-link '+(online?'':'offline')+'">'+(online?'В сети':'Нет связи')+'</span></div>'
+ const frame=(title,body,kind='')=>mast+'<section class="phone-play '+kind+'"><h2>'+title+'</h2>'+body+'</section>'
+ const back=btn('field','Вернуться к бою')
+ if(!d)return '<div class="phone-welcome">'+logo+'</div><div class="phone-bottom"><h2>Выберите команду</h2>'+nav(...names.map((l,i)=>btn('join'+i,l+' · '+g.count[i],i===0)))+'</div>'
+ if(g.phase==='setup')return mast+phoneSetup(t)
+ if(stats||g.phase==='end')return frame(g.phase==='end'?status():'Статистика','<div class="phone-results">'+(g.phase==='end'?winner():'<img class="prize" src="cup.png" alt="Кубок">')+stat()+'</div>'+(g.phase==='end'?'':back),'phone-summary')
+ if(own)return frame('Свой флот','<p>В строю '+left(t)+' из '+d.total+' · Потоплено '+d.dead.length+'</p>'+grid(t,true)+back)
+ const turn=g.phase==='battle'&&t===g.turn?'Ваш ход':status()
+ const detail=aim>=0?coord(aim):g.last?coord(g.last.k)+' · '+g.last.result:g.phase==='battle'&&t===g.turn?'Коснитесь клетки':''
+ return frame('Флот противника','<p>'+turn+(detail?' · '+detail:'')+'</p>'+grid(1-t,false)+
+ nav(btn('own','Свой флот'),btn('stats','Статистика'))+
  btn('shoot','Выстрелить',true,!online||t!==g.turn||aim<0||g.phase!=='battle'))
 }
 
@@ -97,7 +98,7 @@ function controls(){
  '<fieldset>'+row('Режим','<select id="mode" '+(locked?'disabled':'')+'>'+opts(modes,g.m)+'</select>')+row('Размер поля','<select id="size" '+(locked?'disabled':'')+'>'+opts([6,8,10,12].map(i=>i+' × '+i),[6,8,10,12].indexOf(n))+'</select>')+row('Флот на команду',Array.from({length:4},(_,j)=>(counts[n][j]||0)+' × '+(j+1)).join('　 '))+'</fieldset>'+
  (setup?'<div class="team-controls">'+names.map((l,i)=>'<div>'+btn('team'+i,'<span class="team-caption'+(l.length>12?' team-name-long':'')+'"><span>'+l+' · '+g.count[i]+'</span>'+(g.ready[i]?'<span class="team-ready-tag">Флот готов</span>':'')+'</span>',edit===i)+btn('rename'+i,'<svg aria-label="Переименовать команду" viewBox="0 0 24 24"><path d="m4 20 4-.8L20 7l-4-4L4 15zM13 6l4 4"/></svg>')+'</div>').join('')+'</div>'+
  nav(btn('clear','Всё в док',false,g.ready[edit]),btn('shuffle','Случайно',false,g.ready[edit]),btn('ready',g.ready[edit]?'Изменить':'Готово',false,incomplete(edit)))+
- '<small>Тяните за любую палубу. Клик — поворот. «Всё в док» очищает поле.</small>'+row('Первый ход','<select id="first">'+opts(g.teamNames||(g.m===1?['Мальчик','Девочка']:['Шторм','Риф']),first)+'</select>')+btn('start','Начать бой',true,incomplete(0)||incomplete(1)):
+ '<small>Тяните за любую палубу. Клик — поворот. «Всё в док» очищает поле.</small>'+row('Первый ход','<select id="first">'+opts(g.teamNames||(g.m===1?['Мальчик','Девочка']:['Шторм','Риф']),first)+'</select>')+btn('start','Начать бой',true,!canStart()):
  '<fieldset>'+row(names[0]+' · '+left(0),names[1]+' · '+left(1))+(g.last?names[g.last.t]+' · '+coord(g.last.k)+' · '+g.last.result:'Стреляйте по полю соперника')+'</fieldset>'+
  (task?'<b>'+escape(g.item?.name||'Задание ведущего')+'</b>'+nav(btn('prev','Назад',false,!g.page),btn('page','Далее',false,g.page+1>=pages(g.item).length),btn('replay','Повтор',false,!g.item?.url),btn('next',g.won?'Итоги':'Продолжить',true)):nav(btn('undo','Отменить выстрел',false,!g.undo),btn('pass','Передать ход',false,!battle))))+
  connectButtons()
@@ -166,7 +167,7 @@ function render(){
  syncSceneAudio(st)
  if(host){
  info.innerHTML=row(modes[g.m]+' · '+n+' × '+n,'Подключены '+g.count.join(' + '))
- commands.innerHTML=nav(btn('home',icons[3],g.scene==='home'),btn('rules','Правила',g.scene==='rules'),btn('setup','Расстановка',g.scene==='game'&&g.phase==='setup',g.phase!=='setup'),btn('game','Бой',g.scene==='game'&&g.phase!=='setup',g.phase==='setup'),btn('pause',g.phase==='paused'?'▶':icons[4],false,!['battle','paused'].includes(g.phase)),btn('stats',icons[5],g.scene==='stats'),btn('new','Новая игра'))
+ commands.innerHTML=nav(btn('home',icons[3],g.scene==='home'),btn('rules','Правила',g.scene==='rules'),btn('setup','Расстановка',g.scene==='game'&&g.phase==='setup',g.phase!=='setup'),g.phase==='setup'?btn('start-preview','Бой',canStart(),!canStart()):btn('game','Бой',g.scene==='game'),btn('pause',g.phase==='paused'?'▶':icons[4],false,!['battle','paused'].includes(g.phase)),btn('stats',icons[5],g.scene==='stats'),btn('new','Новая игра'))
  if(!document.activeElement?.matches("#ssid,#pass,input[type=range],select"))panel.innerHTML=nav(...['Игра','Редактор','Настройки'].map((l,i)=>btn('tab'+i,l,i===tab)))+controls()
  }
 }
@@ -234,7 +235,7 @@ function effect(result){
 function update(x){
  if(host&&x)windowButtons(x.expanded);if(drag&&x?.phase==='setup'){deferred=x;return}if(drag){drag=deferred=null;cleanDrag()}
  if(!x||g&&x.rev<g.rev)return
- if(x.phase==='setup'&&sel>=x.teams[edit]?.ships.length)sel=-1; if(g?.phase!==x.phase||g?.turn!==x.turn||g?.n!==x.n||g?.m!==x.m||x.last?.k!==g?.last?.k){aim=sel=-1;stats=own=false}
+ if(x.phase==='setup'&&sel>=x.teams[edit]?.ships.length)sel=-1; if(g?.phase!==x.phase||g?.turn!==x.turn||g?.n!==x.n||g?.m!==x.m||x.last?.k!==g?.last?.k){aim=sel=-1;if(g?.phase==='setup'||g?.n!==x.n||g?.m!==x.m||g?.me!==x.me)stats=own=false}
  let shot=x.last?x.teams.reduce((v,t)=>v+t.shots.length,0):0
  g=x;render()
  if(shot&&shot>oldShot&&!phone){if(host)effect(g.last.result);
@@ -278,14 +279,16 @@ async function run(a){
  if(a.startsWith('team')){edit=i;sel=-1;return action('scene',{name:'game'})}
  if(a.startsWith('tab')){tab=i;return closeConnect()}
  if(a==='new')return ask('Начать новую игру?',()=>{linkMode='';tab=0;sel=-1;return action('new',{m:g.m,n})})
- if(a==='start'){
+ if(a==='start'||a==='start-preview'){
+ if(!canStart())return
  let f=()=>action('start',{t:first})
  return g.ready.every(Boolean)?f():ask('Использовать текущие расстановки обеих команд?',f)
  }
  if(a==='shuffle'||a==='ready'){sel=-1;await action(a,{t:edit});if(host&&g.scene!=='game')await action('scene',{name:'game'});return}
  if(a==='rotate')return rotate()
  if(a==='shoot'){box.close();return action('fire',{t:g.turn,k:aim})}
- if(a==='own'||a==='other'){own=a==='own';aim=-1;render();return}
+ if(phone&&a==='own'){own=true;stats=false;render();return}
+ if(phone&&a==='field'){own=stats=false;render();return}
  if(phone&&a==='stats'){stats=!stats;render();return}
  if(a==='home')return action('home')
  if(['rules','setup','game','stats'].includes(a))return action('scene',{name:a==='setup'?'game':a})
@@ -338,6 +341,7 @@ document.onchange=e=>{
 const counts={6:[3,2,1],8:[3,3,2],10:[4,3,2,1],12:[5,4,3,2]}
 const lengths=()=>counts[n].flatMap((q,i)=>Array(q).fill(i+1)).reverse()
 const incomplete=t=>g.teams[t].ships.some(s=>!s.length)
+const canStart=()=>g.phase==='setup'&&!incomplete(0)&&!incomplete(1)
 let drag=null,deferred=null,vertical=false,linkMode='',adapter=0,netInfo={},networkName='',password='',returnScene='game'
 const levels={intro:35,background:15,effects:35,media:70}
 if(host)try{const old=JSON.parse(localStorage.levels||'{}');for(const key of Object.keys(levels)){const value=old[key]??({effects:old.cup,media:old.music})[key];if(Number.isFinite(value))levels[key]=Math.max(0,Math.min(100,value))}}catch{}
