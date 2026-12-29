@@ -212,10 +212,33 @@ header span img{filter:brightness(0) invert(1) drop-shadow(0 1px 2px #001220)}
 .hero img{width:65%;max-height:65%;object-fit:contain;filter:drop-shadow(0 .6cqw 1cqw #07172b80)}
 .hero::after{content:none}
 .hero.intro-playing img{animation:intro-logo var(--intro-time) var(--intro-offset) both}
-@keyframes intro-logo{0%{opacity:0;transform:translateY(7%) scale(.91)} 24%{opacity:1;transform:translateY(0) scale(1.02)} 73%{transform:scale(1.035)} 100%{opacity:1;transform:scale(1)}}
+@keyframes intro-logo{0%{opacity:.68;transform:translateY(7%) scale(.91)} 24%{opacity:1;transform:translateY(0) scale(1.02)} 73%{transform:scale(1.035)} 100%{opacity:1;transform:scale(1)}}
 .rule-cards{position:absolute;inset:12% 5%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2cqw;align-items:stretch}
 .rule-card{min-width:0;overflow:hidden;padding:1.55cqw;display:grid;grid-template-rows:55% auto 1fr;gap:1cqw;align-items:center;text-align:center;border-radius:1.75cqw;border:.13cqw solid #a4ead493;background:linear-gradient(150deg,#1b6174ef,#08263fea);box-shadow:inset 0 .11cqw .38cqw #def4cd80,inset 0 0 1.1cqw #43e0d020,0 .6cqw 1.1cqw #00142c80}
 .rule-card img{width:100%;height:100%;object-fit:contain}
 .rule-card h2{margin:0;color:#ffe4a1;font-size:2.55cqw;line-height:1.13}
 .rule-card p{margin:0;color:#f2fcff;font-size:2.15cqw;line-height:1.25;text-wrap:balance}
 @media(prefers-reduced-motion:reduce){.hero.intro-playing img{animation:none}}
+
+.team-controls,.team-controls>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.team-controls>div{grid-template-columns:minmax(0,1fr) 39px}
+.team-controls button{height:39px;min-width:0}
+.team-controls button:first-child{padding-inline:7px;overflow-wrap:anywhere;line-height:1.04}
+#team-name-form{display:grid;gap:12px}
+#panel .volume{grid-template-columns:150px 44px minmax(0,1fr);height:40px}
+.rule-card{position:relative;padding-inline:1.9cqw;border:0;background:linear-gradient(150deg,#174b62f5,#061b30f5);box-shadow:none}
+.rule-card::before{content:'';position:absolute;inset:0;background:url(rule-frame.png) center/100% 100% no-repeat;pointer-events:none}
+.rule-card>*{position:relative}
+.nautical-final{background:#071d31 url(victory-frame.png) center/100% 100% no-repeat;padding:5cqw 6cqw}
+.nautical-final .prize{max-height:30cqw;object-fit:contain}
+.home-depth,.home-water,.home-light{position:absolute;inset:0;pointer-events:none;z-index:-3}
+.home-depth{background:var(--bg) center/cover;clip-path:inset(0 0 48%);animation:home-drift 14s ease-in-out infinite;transform-origin:50% 45%}
+.home-water{inset:45% -8% -10%;background:repeating-linear-gradient(169deg,transparent 0 8%,#bbfff526 9%,transparent 10% 18%);mask-image:linear-gradient(transparent,#000a 38%,#000);animation:home-waves 8s linear infinite;opacity:.65}
+.home-light{inset:-12%;background:radial-gradient(ellipse at var(--source,84% 20%),#fff6b05e,transparent 22%),conic-gradient(from 6deg at var(--source,84% 20%),transparent,#ffe9a829 10deg,transparent 28deg);mix-blend-mode:screen;animation:home-light 9s ease-in-out infinite}
+[data-mode="1"] .home-light{filter:hue-rotate(320deg)}
+[data-mode="2"] .home-light{filter:hue-rotate(58deg)}
+[data-mode="3"] .home-light{background:conic-gradient(from 175deg at 50% 20%,transparent,#ae61ff62 16deg,transparent 34deg,#48eaff58 53deg,transparent 70deg);animation-duration:5s}
+@keyframes home-drift{0%,100%{transform:scale(1.055) translateX(-1%)}50%{transform:scale(1.09) translateX(1%)}}
+@keyframes home-waves{0%{transform:translateX(-4%);opacity:0}25%,75%{opacity:.64}100%{transform:translateX(4%);opacity:0}}
+@keyframes home-light{0%,100%{transform:rotate(-3deg);opacity:.28}50%{transform:rotate(3deg);opacity:.84}}
+@media(prefers-reduced-motion:reduce){.home-depth,.home-water,.home-light{animation:none}}

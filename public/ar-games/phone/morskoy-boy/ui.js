@@ -8,7 +8,7 @@ const row=(a,b)=>'<div class="row">'+a+'<span>'+b+'</span></div>',nav=(...a)=>'<
 const opts=(a,v)=>a.map((t,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+escape(t)+'</option>').join('')
 let g,n,names,tab=0,edit=0,sel=-1,aim=-1,own=false,stats=false,first=0,index=0,draft,src,online=true,oldShot='',volume=.8
 const coord=k=>abc[k%n]+(1+Math.floor(k/n)),left=t=>g.teams[t].total-g.teams[t].dead.length
-const layers='<div class="layer"></div>'
+const layers='<div class="layer"></div>', homeLayers='<div class="home-depth"></div><div class="home-water"></div><div class="home-light"></div>'
 const logo='<img src="logo.png" class="word">',home='<div class="hero"><img src="logo.png"></div>'
 const action=async(op,data={})=>{
  let a={op,rev:g?.rev,...data}
@@ -46,7 +46,7 @@ function stat(){
 }
 function winner(){return '<img class="prize" src="'+(g.m===1?g.turn?'girl':'boy':'cup')+'.png">'}
 function status(){return g.phase==='setup'?'Расстановка':g.phase==='paused'?'Пауза':g.phase==='end'?'Победа · '+names[g.turn]:g.phase==='task'?names[1-g.turn]+(g.m===2?' поёт':' танцует'):'Ход · '+names[g.turn]}
-const rules=[['Расставьте флот','Корабли не касаются даже углами.'],['Стреляйте по очереди','Попали — стреляйте ещё. Промах — ход соперника.'],['Потопите весь флот','Побеждает команда, потопившая все корабли соперника.']]
+const rules=[['Расставьте флот','Корабли не касаются даже углами.'],['Стреляйте по очереди','Попадание даёт ещё выстрел. При промахе ход переходит.'],['Потопите весь флот','Побеждает тот, кто первым потопит флот соперника.']]
 function pages(item){return (item?.text||'').match(/(?:[^\n]{1,34}\n?|\n)/gu)?.reduce((a,s,i)=>{if(i%6===0)a.push('');a[a.length-1]+=s.trimEnd()+'\n';return a},[])||['']}
 function media(it,p=0){
  const tag=it?.mode===2?'audio':'video'
@@ -58,8 +58,8 @@ function media(it,p=0){
 function scene(){
  if(g.scene==='home')return home
  if(g.scene==='qr')return '<div class="splash"><img class="stage-qr" src="'+g.code+'">'+(g.qrKind==='wifi'?'Подключитесь к сети':'Сканируйте QR-код')+'</div>'
- if(g.scene==='rules')return '<div class="rule-cards">'+rules.map(([title,copy],i)=>'<div class="rule-card"><img src="rule-'+(i+1)+'.webp" alt=""><h2>'+title+'</h2><p>'+copy+'</p></div>').join('')+'</div>'
- if(g.scene==='stats'||g.phase==='end')return '<div class="splash final">'+(g.phase==='end'?winner():'<img class="prize" src="cup.png">')+'<div><h2>'+(g.phase==='end'?status():'Статистика')+'</h2>'+stat()+'</div></div>'
+ if(g.scene==='rules')return '<div class="rule-cards">'+rules.map(([title,copy],i)=>'<div class="rule-card"><img src="rule-'+(i+1)+(i===2?'-clean':'')+'.png" alt=""><h2>'+title+'</h2><p>'+copy+'</p></div>').join('')+'</div>'
+ if(g.scene==='stats'||g.phase==='end')return '<div class="splash final nautical-final">'+(g.phase==='end'?winner():'<img class="prize" src="cup.png">')+'<div><h2>'+(g.phase==='end'?status():'Статистика')+'</h2>'+stat()+'</div></div>'
  if(g.phase==='paused')return '<div class="splash">Пауза</div>'
  if(g.phase==='task')return '<div class="banner">'+status()+'</div>'+(g.item?media(g.item,g.page):'<div class="splash">Задание ведущего</div>')
  if(g.phase==='setup'&&guest)return home
@@ -84,9 +84,9 @@ function controls(){
  if(linkMode)return connection()
  return row('<h3>'+status()+'</h3>',btn('qr','Телефоны · '+(g.count[0]+g.count[1])))+
  '<fieldset>'+row('Режим','<select id="mode" '+(locked?'disabled':'')+'>'+opts(modes,g.m)+'</select>')+row('Размер поля','<select id="size" '+(locked?'disabled':'')+'>'+opts([6,8,10,12].map(i=>i+' × '+i),[6,8,10,12].indexOf(n))+'</select>')+row('Флот на команду',Array.from({length:4},(_,j)=>(counts[n][j]||0)+' × '+(j+1)).join('　 '))+'</fieldset>'+
- (setup?nav(...names.map((l,i)=>btn('team'+i,l+(g.ready[i]?' ✓':'')+' · '+g.count[i],edit===i)))+
+ (setup?'<div class="team-controls">'+names.map((l,i)=>'<div>'+btn('team'+i,l+(g.ready[i]?' ✓':'')+' · '+g.count[i],edit===i)+btn('rename'+i,'<svg aria-label="Переименовать команду" viewBox="0 0 24 24"><path d="m4 20 4-.8L20 7l-4-4L4 15zM13 6l4 4"/></svg>')+'</div>').join('')+'</div>'+
  nav(btn('clear','Всё в док',false,g.ready[edit]),btn('shuffle','Случайно',false,g.ready[edit]),btn('ready',g.ready[edit]?'Изменить':'Готово',false,incomplete(edit)))+
- '<small>Тяните за любую палубу. Клик — поворот. «Всё в док» очищает поле.</small>'+row('Первый ход','<select id="first">'+opts(names,first)+'</select>')+btn('start','Начать бой',true,incomplete(0)||incomplete(1)):
+ '<small>Тяните за любую палубу. Клик — поворот. «Всё в док» очищает поле.</small>'+row('Первый ход','<select id="first">'+opts(g.teamNames||(g.m===1?['Мальчик','Девочка']:['Шторм','Риф']),first)+'</select>')+btn('start','Начать бой',true,incomplete(0)||incomplete(1)):
  '<fieldset>'+row(names[0]+' · '+left(0),names[1]+' · '+left(1))+(g.last?names[g.last.t]+' · '+coord(g.last.k)+' · '+g.last.result:'Стреляйте по полю соперника')+'</fieldset>'+
  (task?'<b>'+escape(g.item?.name||'Задание ведущего')+'</b>'+nav(btn('prev','Назад',false,!g.page),btn('page','Далее',false,g.page+1>=pages(g.item).length),btn('replay','Повтор',false,!g.item?.url),btn('next',g.won?'Итоги':'Продолжить',true)):nav(btn('undo','Отменить выстрел',false,!g.undo),btn('pass','Передать ход',false,!battle))))+
  connectButtons()
@@ -100,7 +100,7 @@ function editor(){
 function sound(it,scope=document){
  let v=scope.querySelector('video,audio')
  if(!v||!it)return; if(scope===box)v.controls=true
- v.volume=levels[it.mode===3?'video':'music']/100
+ v.volume=levels.media/100
  v.onerror=()=>notice('Не удалось открыть медиа')
  v.onloadedmetadata=()=>{v.currentTime=Math.min(it.start||0,v.duration||0);if(scope!==box)v.play().catch(()=>{})}
  const startInput=scope===box?$('#start'):null,stopInput=scope===box?$('#stop'):null
@@ -137,7 +137,7 @@ function readDraft(){
  Object.assign(draft,{name:$('#title').value,mode:2+Number($('#kind').value),start:Math.max(0,+$('#start').value),stop:Math.max(0,+$('#stop').value),text:$('#words').value})
 }
 function render(){
- n=g.n;names=g.m===1?['Мальчик','Девочка']:['Шторм','Риф']
+ n=g.n;const rawNames=g.teamNames||(g.m===1?['Мальчик','Девочка']:['Шторм','Риф']);names=rawNames.map(escape)
  if(phone){edit=g.me;shell.innerHTML='<article>'+mobile()+'</article>';return}
  if(host&&!$('main'))shell.insertAdjacentHTML('beforeend','<main><aside><div id="info"></div><section></section><div id="commands"></div></aside><aside id="panel"></aside></main>')
  if(guest&&!$('section'))shell.innerHTML='<section></section>'
@@ -145,11 +145,11 @@ function render(){
  st.style.setProperty('--bg','url('+bg[g.m]+'.png)')
  st.style.setProperty('--source',['86% 20%','32% 16%','50% 45%','50% 12%'][g.m])
  st.dataset.mode=g.m
- let key=g.scene+'-'+g.phase+'-'+g.round+'-'+JSON.stringify(g.item)+'-'+g.replay+'-'+g.introAt
+ let key=g.scene+'-'+JSON.stringify(g.teamNames)+'-'+g.phase+'-'+g.round+'-'+JSON.stringify(g.item)+'-'+g.replay+'-'+g.introAt
  if(st.dataset.key===key&&g.phase==='task'&&g.scene==='game'&&st.querySelector('video,audio')){
  let l=st.querySelector('.lyrics');if(l)l.textContent=pages(g.item)[g.page]
  }else{
- st.innerHTML=layers+scene();st.dataset.key=key;sound(g.item,st)
+ st.innerHTML=layers+((g.scene==='home'||guest&&g.phase==='setup'&&g.scene==='game')?homeLayers:'')+scene();st.dataset.key=key;sound(g.item,st)
  }
  syncSceneAudio(st)
  if(host){
@@ -158,61 +158,68 @@ function render(){
  if(!document.activeElement?.matches("#ssid,#pass,input[type=range],select"))panel.innerHTML=nav(...['Игра','Редактор','Настройки'].map((l,i)=>btn('tab'+i,l,i===tab)))+controls()
  }
 }
-let sceneTrack
+let sceneTrack, backgroundAudio, introFinished=0
 function syncSceneAudio(stage){
- const activeIntro=g.scene==='home'&&g.introAt
- const kind=activeIntro?'intro':g.scene==='stats'||g.scene==='game'&&g.phase==='end'?'cup':
-  g.scene==='game'&&['battle','paused'].includes(g.phase)?'background':''
+ const activeIntro=g.scene==='home'&&g.introAt&&introFinished!==g.introAt
+ const kind=activeIntro?'intro':!host?'':g.scene==='stats'||g.scene==='game'&&g.phase==='end'?'cup':
+  g.phase==='task'&&g.scene==='game'||g.scene==='home'&&!g.introAt?'':'background'
  const id=kind==='intro'?'intro:'+g.introAt:kind
- if(sceneTrack?.id===id){
-  if(kind==='background'&&host){
-   if(g.phase==='paused')sceneTrack.audio.pause()
-   else if(sceneTrack.audio.paused)sceneTrack.audio.play().catch(()=>{})
+ const paused=tab===1||g.phase==='paused'
+ if(sceneTrack?.id!==id){
+  if(sceneTrack){
+   sceneTrack.audio.pause()
+   if(sceneTrack.kind!=='background'){sceneTrack.audio.removeAttribute('src');sceneTrack.audio.load()}
+   sceneTrack=null
   }
-  return
+  if(!kind)return
+  const player=kind==='background'?(backgroundAudio??=new Audio('background.mp3')):new Audio(kind+'.mp3')
+  sceneTrack={kind,id,audio:player}
+  player.preload='metadata'
+  player.loop=kind==='background'
+  player.volume=levels[kind==='cup'?'effects':kind]/100
+  if(kind==='intro'){
+   const startedAt=g.introAt
+   const complete=()=>{
+    if(sceneTrack?.audio!==player)return
+    introFinished=startedAt;syncSceneAudio(stage)
+   }
+   player.addEventListener('ended',complete,{once:true})
+   player.addEventListener('error',complete,{once:true})
+   player.addEventListener('loadedmetadata',()=>{
+    if(sceneTrack?.audio!==player)return
+    const elapsed=Math.max(0,(Date.now()-startedAt)/1000)
+    if(elapsed>=player.duration){complete();return}
+    const hero=stage.querySelector('.hero')
+    hero?.style.setProperty('--intro-time',player.duration+'s')
+    hero?.style.setProperty('--intro-offset',-elapsed+'s')
+    hero?.classList.add('intro-playing')
+    player.currentTime=elapsed
+    if(host)player.play().catch(complete)
+   },{once:true})
+   return
+  }
  }
- if(sceneTrack){
-  sceneTrack.audio.pause()
-  sceneTrack.audio.removeAttribute('src')
-  sceneTrack.audio.load()
-  sceneTrack=null
- }
- if(!kind||!host&&kind!=='intro')return
- const player=new Audio(kind+'.mp3')
- sceneTrack={kind,id,audio:player}
- player.preload='metadata'
- player.loop=kind==='background'
- player.volume=levels[kind]/100
- if(kind==='intro'){
-  player.addEventListener('loadedmetadata',()=>{
-   if(sceneTrack?.audio!==player)return
-   const elapsed=Math.max(0,(Date.now()-g.introAt)/1000)
-   if(elapsed>=player.duration)return
-   const hero=stage.querySelector('.hero')
-   hero?.style.setProperty('--intro-time',player.duration+'s')
-   hero?.style.setProperty('--intro-offset',-elapsed+'s')
-   hero?.classList.add('intro-playing')
-   if(host){player.currentTime=elapsed;player.play().catch(()=>{})}
-  },{once:true})
- }else if(g.phase!=='paused'||kind!=='background')player.play().catch(()=>{})
+ if(!sceneTrack||kind==='intro'||!host)return
+ if(paused)sceneTrack.audio.pause()
+ else if(sceneTrack.audio.paused&&!sceneTrack.audio.ended)sceneTrack.audio.play().catch(()=>{})
 }
 let audio
 function effect(result){
- if(!levels.shot)return
+ if(!levels.effects)return
  try{
  audio??=new AudioContext()
  const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
  osc.type=result==='Мимо'?'sine':'triangle'
  osc.frequency.setValueAtTime(result==='Мимо'?680:200,now)
  osc.frequency.exponentialRampToValueAtTime(42,now+.36)
- gain.gain.setValueAtTime(.0026*levels.shot,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.5)
+ gain.gain.setValueAtTime(.0026*levels.effects,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.5)
  osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.51)
  }catch{}
 }
 function update(x){
  if(host&&x)windowButtons(x.expanded);if(drag&&x?.phase==='setup'){deferred=x;return}if(drag){drag=deferred=null;cleanDrag()}
  if(!x||g&&x.rev<g.rev)return
- if(x.phase==='setup'&&sel>=x.teams[edit]?.ships.length)sel=-1; if(host&&g&&x.phase==='end'&&g.phase!=='end')tone('win');if(g?.phase!==x.phase||g?.turn!==x.turn||g?.n!==x.n||g?.m!==x.m||x.last?.k!==g?.last?.k){aim=sel=-1;stats=own=false}
+ if(x.phase==='setup'&&sel>=x.teams[edit]?.ships.length)sel=-1; if(g?.phase!==x.phase||g?.turn!==x.turn||g?.n!==x.n||g?.m!==x.m||x.last?.k!==g?.last?.k){aim=sel=-1;stats=own=false}
  let shot=x.last&&x.teams.reduce((v,t)=>v+t.shots.length,0)
  g=x;render()
  if(shot&&shot>oldShot&&!phone){if(host)effect(g.last.result);
@@ -247,6 +254,12 @@ async function run(a){
  if(await extraCommand(a))return
  if(a==='confirm'){box.close();return pending()}
  if(a.startsWith('join'))return action('join',{t:i})
+ if(a.startsWith('rename')&&host){
+  modal('<form id="team-name-form"><h3>Название команды</h3><input id="team-name" aria-label="Название команды" maxlength="20" value="'+names[i]+'">'+nav(btn('cancel','Отмена'),'<button class="on" type="submit">Сохранить</button>')+'</form>')
+  const field=$('#team-name');field.focus();field.select()
+  $('#team-name-form').onsubmit=async e=>{e.preventDefault();if(await action('rename',{t:i,name:field.value}))box.close()}
+  box.querySelector('[data-a=cancel]').type='button';return
+ }
  if(a.startsWith('team')){edit=i;sel=-1;return action('scene',{name:'game'})}
  if(a.startsWith('tab')){tab=i;return closeConnect()}
  if(a==='new')return ask('Начать новую игру?',()=>{linkMode='';tab=0;sel=-1;return action('new',{m:g.m,n})})
@@ -290,7 +303,7 @@ async function run(a){
 document.onclick=e=>{
  if(guest)return
  let b=e.target.closest('button'),c=e.target.closest('i[data-k]')
- if(b?.dataset.a&&!b.disabled){if(host)tone('click');run(b.dataset.a)}
+ if(b?.dataset.a&&!b.disabled)run(b.dataset.a)
  else if(c)cell(c)
 }
 document.oncontextmenu=e=>{e.preventDefault();let c=e.target.closest('i[data-k]');if(host&&c)cell(c,true)}
@@ -311,20 +324,8 @@ const counts={6:[3,2,1],8:[3,3,2],10:[4,3,2,1],12:[5,4,3,2]}
 const lengths=()=>counts[n].flatMap((q,i)=>Array(q).fill(i+1)).reverse()
 const incomplete=t=>g.teams[t].ships.some(s=>!s.length)
 let drag=null,deferred=null,vertical=false,linkMode='',adapter=0,netInfo={},networkName='',password='',returnScene='game'
-let levels={intro:35,background:15,cup:35,shot:75,click:25,music:70,video:75,win:45}
-if(host)try{Object.assign(levels,JSON.parse(localStorage.levels||'{}'))}catch{}
-function tone(kind){
- if(!levels[kind])return
- try{
- audio??=new AudioContext()
- let t=audio.currentTime
- for(let f of kind==='win'?[392,494,587,784]:[720]){
- let o=audio.createOscillator(),v=audio.createGain()
- o.frequency.value=f;o.connect(v);v.connect(audio.destination)
- v.gain.setValueAtTime(levels[kind]*.001,t);v.gain.exponentialRampToValueAtTime(.0001,t+(kind==='win'?.6:.07));o.start(t);o.stop(t+.7);t+=.16
- }
- }catch{}
-}
+const levels={intro:35,background:15,effects:35,media:70}
+if(host)try{const old=JSON.parse(localStorage.levels||'{}');for(const key of Object.keys(levels)){const value=old[key]??({effects:old.cup,media:old.music})[key];if(Number.isFinite(value))levels[key]=Math.max(0,Math.min(100,value))}}catch{}
 function windowButtons(max){
  let bar=$('header div')
  if(!bar||bar.dataset.max===String(max))return
@@ -363,8 +364,7 @@ const monitorIcon='<svg viewBox="0 0 42 36" aria-hidden="true"><rect x="3" y="3"
 function screenCard(role,status){
  return monitorIcon+'<span><strong>'+role+'</strong><b>'+escape(status)+'</b></span>'
 }
-const soundNames={intro:'Заставка',background:'Фон игры',cup:'Кубок',shot:'Выстрелы',click:'Кнопки игры',music:'Песни',video:'Видео',win:'Победа'}
-const soundDescriptions={intro:'Музыка заставки',background:'Музыка во время боя',cup:'Музыка статистики и итогов',shot:'Попадания и промахи',click:'Нажатия на пульте',music:'Задания «Морской пой»',video:'Задания «Морской танец»',win:'Сигнал победы'}
+const soundNames={intro:'Заставка',background:'Фон игры',effects:'Эффекты и кубок',media:'Медиа'}
 function settings(){
  let me=g.displays.find(d=>d.local),ds=g.displays.filter(d=>!d.local),d=ds.find(x=>x.id===g.selected)||ds[0]
  const guestStatus=!d?'Второй экран не подключён':g.selected==='all'&&ds.length>1?'Все гостевые':d.name+' · '+d.size
@@ -372,15 +372,15 @@ function settings(){
  btn('picker',screenCard('Экран гостей',guestStatus),false,!d)+'</div>'+
  btn('project',g.shown?'Закрыть экран гостей':'Включить экран гостей',!!g.shown,!d)+
  (g.displayMessage?'<small>'+escape(g.displayMessage)+'</small>':'')+'<h3>Звук</h3>'+
- '<div class="sound-settings">'+Object.keys(soundNames).map(key=>'<label class="volume"><span>'+soundNames[key]+'<small>'+soundDescriptions[key]+'</small></span><output>'+levels[key]+'%</output><input type="range" min="0" max="100" data-level="'+key+'" value="'+levels[key]+'" style="--pct:'+levels[key]+'%"></label>').join('')+'</div>' 
+ '<div class="sound-settings">'+Object.keys(soundNames).map(key=>'<label class="volume"><span>'+soundNames[key]+'</span><output>'+levels[key]+'%</output><input type="range" min="0" max="100" data-level="'+key+'" value="'+levels[key]+'" style="--pct:'+levels[key]+'%"></label>').join('')+'</div>' 
 }
 document.addEventListener('input',e=>{
  let el=e.target,k=el.dataset.level
  if(k){
  levels[k]=+el.value;localStorage.levels=JSON.stringify(levels)
  el.style.setProperty('--pct',el.value+'%');el.previousElementSibling.textContent=el.value+'%'
- if(sceneTrack?.kind===k)sceneTrack.audio.volume=levels[k]/100
- let v=$('#shell video,#shell audio');if(v&&k===(g.m===3?'video':'music'))v.volume=levels[k]/100
+ if(sceneTrack&&(sceneTrack.kind==='cup'?'effects':sceneTrack.kind)===k)sceneTrack.audio.volume=levels[k]/100
+ if(k==='media')document.querySelectorAll('#shell .media video,#shell .media audio,.studio video,.studio audio').forEach(v=>v.volume=levels.media/100)
  }
  if(el.id==='ssid'||el.id==='pass'){
  if(el.id==='ssid')networkName=el.value;else password=el.value
