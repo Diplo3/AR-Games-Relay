@@ -290,7 +290,7 @@ header span img{filter:brightness(0) invert(1) drop-shadow(0 1px 2px #001220)}
 .phone-bottom h2,.phone-turn h3,.phone-turn p,.phone-loading p{margin:0;text-align:center;overflow-wrap:anywhere}
 .phone-turn{min-height:42px;display:grid;align-content:center;color:#eafbff}
 .phone-turn p{font-size:.84rem;color:#a9e8e2}
-.phone-link{display:grid;place-items:center;flex:none;margin:0;padding:3px;background:transparent;border:0;font-size:12px;color:#a0f1cf;text-align:center}
+.phone-link{display:grid;place-items:center;place-content:center;flex:none;margin:0;padding:3px;background:transparent;border:0;font-size:12px;color:#a0f1cf;text-align:center}
 .phone-link.offline{color:#ffbd9e}
 .phone-loading,.phone-welcome,.phone-results{display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;min-height:0}
 .phone-welcome,.phone-results{flex:1}
