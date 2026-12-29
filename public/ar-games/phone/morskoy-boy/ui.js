@@ -8,7 +8,7 @@ const row=(a,b)=>'<div class="row">'+a+'<span>'+b+'</span></div>',nav=(...a)=>'<
 const opts=(a,v)=>a.map((t,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+escape(t)+'</option>').join('')
 let g,n,names,tab=0,edit=0,sel=-1,aim=-1,own=false,stats=false,first=0,index=0,draft,src,online=true,oldShot='',volume=.8
 const coord=k=>abc[k%n]+(1+Math.floor(k/n)),left=t=>g.teams[t].total-g.teams[t].dead.length
-const layers='<div class="layer"></div>', homeLayers='<div class="home-depth"></div><div class="home-water"></div><div class="home-light"></div>'
+const layers='<div class="layer"></div>', homeLayers='<div class="layer home-backdrop"></div><div class="home-water"></div><div class="home-light"></div>'
 const logo='<img src="logo.png" class="word">',home='<div class="hero"><img src="logo.png"></div>'
 const action=async(op,data={})=>{
  let a={op,rev:g?.rev,...data}
@@ -18,17 +18,18 @@ const action=async(op,data={})=>{
 }
 function notice(x){tip.textContent=x;tip.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>tip.hidden=true,2500)}
 function fit(){
+ if(phone)return
  if(host){let h=Math.min(60,innerHeight*.085),z=Math.min(innerWidth/1352,(innerHeight-h)/638);shell.style.cssText='width:1352px;height:638px;transform:scale('+z+');left:'+((innerWidth-1352*z)/2)+'px;top:'+(h+(innerHeight-h-638*z)/2)+'px';document.body.style.setProperty('--top',h+'px');return}
  let z=phone?Math.min(innerWidth/360,innerHeight/640):guest?Math.min(innerWidth/1600,innerHeight/900):Math.min(innerWidth/1352,innerHeight/686)
  let w=phone?360:guest?1600:1352,h=phone?Math.min(800,innerHeight/z):guest?900:686
  shell.style.cssText='width:'+w+'px;height:'+h+'px;transform:scale('+z+');left:'+((innerWidth-w*z)/2)+'px;top:'+((innerHeight-h*z)/2)+'px;--height:'+h+'px'
 }
 function grid(t,reveal){
- let d=g.teams[t],ships=reveal?d.ships:d.dead,h='<div class="grid" data-team="'+t+'" style="--cells:'+(n+1)+'">'
+ let d=g.teams[t],ships=reveal?d.ships:d.dead,water=FleetWater.waterAround(n,d.dead),h='<div class="grid" data-team="'+t+'" style="--cells:'+(n+1)+'">'
  for(let y=-1;y<n;y++)for(let x=-1;x<n;x++){
  let k=y*n+x
  if(y<0||x<0){h+='<u class="'+(x<0?'num':'')+'">'+(x<0?y<0?'':y+1:abc[x])+'</u>';continue}
- let type=d.dead.some(s=>s.includes(k))?'sunk':d.hits.includes(k)?'hit':d.shots.includes(k)?'miss':aim===k&&t===1-g.turn?'aim':''
+ let type=d.dead.some(s=>s.includes(k))?'sunk':d.hits.includes(k)?'hit':d.shots.includes(k)?'miss':water.has(k)?'water':aim===k&&t===1-g.turn?'aim':''
  h+='<i data-k="'+k+'" class="'+type+(g.last?.k===k&&g.last.t!==t?' last':'')+'"></i>'
  }
  let unit=100/(n+1)
@@ -40,7 +41,8 @@ function grid(t,reveal){
 }
 function stat(){
  let a=g.teams.slice().reverse()
- return row('<b>'+names[0]+'</b>','<em>'+names[1]+'</em>')+['Выстрелы','Попадания','Точность','Потоплено'].map((l,i)=>{
+ const headings=phone?row('<b>'+names[0]+'</b>','<em>'+names[1]+'</em>'):'<div class="score score-heading"><b class="'+(names[0].length>12?'long-name':'')+'">'+names[0]+'</b><em class="'+(names[1].length>12?'long-name':'')+'">'+names[1]+'</em></div>'
+ return headings+['Выстрелы','Попадания','Точность','Потоплено'].map((l,i)=>{
  let r=a.map(d=>[d.shots.length,d.hits.length,Math.round(100*d.hits.length/(d.shots.length||1))+'%',d.dead.length][i])
  return '<div class="score"><b>'+r[0]+'</b>'+l+'<em>'+r[1]+'</em></div>'}).join('')
 }
@@ -57,7 +59,7 @@ function media(it,p=0){
 }
 function scene(){
  if(g.scene==='home')return home
- if(g.scene==='qr')return '<div class="splash"><img class="stage-qr" src="'+g.code+'">'+(g.qrKind==='wifi'?'Подключитесь к сети':'Сканируйте QR-код')+'</div>'
+ if(g.scene==='qr')return '<div class="splash stage-connect"><img class="stage-qr" alt="QR-код подключения" src="'+g.code+'"><span>'+(g.qrKind==='wifi'?'Подключитесь к сети':'Сканируйте QR-код')+'</span></div>'
  if(g.scene==='rules')return '<div class="rule-cards">'+rules.map(([title,copy],i)=>'<div class="rule-card"><img src="rule-'+(i+1)+(i===2?'-clean':'')+'.png" alt=""><h2>'+title+'</h2><p>'+copy+'</p></div>').join('')+'</div>'
  if(g.scene==='stats'||g.phase==='end')return '<div class="splash final nautical-final">'+(g.phase==='end'?winner():'<img class="prize" src="cup.png">')+'<div><h2>'+(g.phase==='end'?status():'Статистика')+'</h2>'+stat()+'</div></div>'
  if(g.phase==='paused')return '<div class="splash">Пауза</div>'
@@ -67,14 +69,23 @@ function scene(){
  if(setup)return setupScene()
  return '<div class="banner">'+status()+'</div><div class="scene">'+g.teams.map((d,t)=>'<div><h2>'+names[t]+'</h2>'+grid(t,setup&&edit===t)+'<label>'+(setup?g.ready[t]?'Готово':edit===t?'Расставьте корабли':'Флот скрыт':'В строю '+left(t)+' из '+d.total)+'</label></div>').join('')+'</div><div class="mid"><img src="icon.png">'+(setup?'Флот<br>'+names[edit]:aim>=0?'Прицел<big>'+coord(aim)+'</big>':g.last?'<big>'+coord(g.last.k)+'</big>'+g.last.result:'Первый ход')+'</div>'
 }
-function mobile(){
- let t=g.me,s=g.phase==='setup',d=g.teams[t]
- let top=row(logo,online?'<b>● В сети</b>':'Нет связи')
- if(!d)return top+'<img src="icon.png"><h2>Выберите команду</h2>'+names.map((l,i)=>btn('join'+i,l+' · '+g.count[i],i===0)).join('')
- if(stats||g.phase==='end')return top+'<h2>'+status()+'</h2>'+winner()+stat()+(g.phase==='end'?'':btn('stats','К полям'))
- if(s)return phoneSetup(t,top)
- return top+row('<h3>'+status()+'</h3>',btn('stats','Статистика'))+nav(btn('own','Свой флот',own),btn('other',names[1-t],!own))+grid(own?t:1-t,own)+'<b>'+(aim>=0?'Цель · '+coord(aim):g.last?coord(g.last.k)+' · '+g.last.result:'Выберите цель')+'</b>'+btn('shoot','Выстрелить',true,own||t!==g.turn||aim<0||g.phase!=='battle')
+function phoneLoading(text){
+ return '<div class="phone-loading">'+logo+'<div class="phone-loader" aria-hidden="true"></div><p>'+escape(text)+'</p></div>'
 }
+function mobile(){
+ const t=g.me,d=g.teams[t]
+ const net='<footer class="phone-link '+(online?'':'offline')+'">'+(online?'В сети':'Нет связи')+'</footer>'
+ const bottom=html=>'<div class="phone-bottom">'+html+'</div>'+net
+ if(!d)return '<div class="phone-welcome">'+logo+'</div>'+bottom('<h2>Выберите команду</h2>'+nav(...names.map((l,i)=>btn('join'+i,l+' · '+g.count[i],i===0))))
+ if(stats||g.phase==='end')return '<div class="phone-results">'+winner()+stat()+'</div>'+bottom('<h2>'+status()+'</h2>'+(g.phase==='end'?'':btn('stats','К полям')))
+ if(g.phase==='setup')return phoneSetup(t)+net
+ const target=aim>=0?'Цель · '+coord(aim):g.last?coord(g.last.k)+' · '+g.last.result:status()
+ return '<div class="phone-fields'+(own?' own-focus':'')+'"><div><b>Свой флот</b>'+grid(t,true)+'</div><div><b>'+names[1-t]+'</b>'+grid(1-t,false)+'</div></div>'+
+ bottom(nav(btn('own','Свой флот',own),btn('other','Цель',!own),btn('stats','Статистика'))+
+ '<div class="phone-turn"><h3>'+status()+'</h3><p>'+target+'</p></div>'+
+ btn('shoot','Выстрелить',true,!online||t!==g.turn||aim<0||g.phase!=='battle'))
+}
+
 let studioPage=0
 let wifi=''
 function controls(){
@@ -84,7 +95,7 @@ function controls(){
  if(linkMode)return connection()
  return row('<h3>'+status()+'</h3>',btn('qr','Телефоны · '+(g.count[0]+g.count[1])))+
  '<fieldset>'+row('Режим','<select id="mode" '+(locked?'disabled':'')+'>'+opts(modes,g.m)+'</select>')+row('Размер поля','<select id="size" '+(locked?'disabled':'')+'>'+opts([6,8,10,12].map(i=>i+' × '+i),[6,8,10,12].indexOf(n))+'</select>')+row('Флот на команду',Array.from({length:4},(_,j)=>(counts[n][j]||0)+' × '+(j+1)).join('　 '))+'</fieldset>'+
- (setup?'<div class="team-controls">'+names.map((l,i)=>'<div>'+btn('team'+i,l+(g.ready[i]?' ✓':'')+' · '+g.count[i],edit===i)+btn('rename'+i,'<svg aria-label="Переименовать команду" viewBox="0 0 24 24"><path d="m4 20 4-.8L20 7l-4-4L4 15zM13 6l4 4"/></svg>')+'</div>').join('')+'</div>'+
+ (setup?'<div class="team-controls">'+names.map((l,i)=>'<div>'+btn('team'+i,'<span class="team-caption'+(l.length>12?' team-name-long':'')+'"><span>'+l+' · '+g.count[i]+'</span>'+(g.ready[i]?'<span class="team-ready-tag">Флот готов</span>':'')+'</span>',edit===i)+btn('rename'+i,'<svg aria-label="Переименовать команду" viewBox="0 0 24 24"><path d="m4 20 4-.8L20 7l-4-4L4 15zM13 6l4 4"/></svg>')+'</div>').join('')+'</div>'+
  nav(btn('clear','Всё в док',false,g.ready[edit]),btn('shuffle','Случайно',false,g.ready[edit]),btn('ready',g.ready[edit]?'Изменить':'Готово',false,incomplete(edit)))+
  '<small>Тяните за любую палубу. Клик — поворот. «Всё в док» очищает поле.</small>'+row('Первый ход','<select id="first">'+opts(g.teamNames||(g.m===1?['Мальчик','Девочка']:['Шторм','Риф']),first)+'</select>')+btn('start','Начать бой',true,incomplete(0)||incomplete(1)):
  '<fieldset>'+row(names[0]+' · '+left(0),names[1]+' · '+left(1))+(g.last?names[g.last.t]+' · '+coord(g.last.k)+' · '+g.last.result:'Стреляйте по полю соперника')+'</fieldset>'+
@@ -138,18 +149,19 @@ function readDraft(){
 }
 function render(){
  n=g.n;const rawNames=g.teamNames||(g.m===1?['Мальчик','Девочка']:['Шторм','Риф']);names=rawNames.map(escape)
- if(phone){edit=g.me;shell.innerHTML='<article>'+mobile()+'</article>';return}
+ if(phone){edit=g.me;shell.innerHTML='<article class="mobile-screen">'+mobile()+'</article>';return}
  if(host&&!$('main'))shell.insertAdjacentHTML('beforeend','<main><aside><div id="info"></div><section></section><div id="commands"></div></aside><aside id="panel"></aside></main>')
  if(guest&&!$('section'))shell.innerHTML='<section></section>'
  let st=$('#shell section')
  st.style.setProperty('--bg','url('+bg[g.m]+'.png)')
  st.style.setProperty('--source',['86% 20%','32% 16%','50% 45%','50% 12%'][g.m])
  st.dataset.mode=g.m
- let key=g.scene+'-'+JSON.stringify(g.teamNames)+'-'+g.phase+'-'+g.round+'-'+JSON.stringify(g.item)+'-'+g.replay+'-'+g.introAt
+ let key=g.scene+'-'+g.m+'-'+JSON.stringify(g.teamNames)+'-'+g.phase+'-'+g.round+'-'+JSON.stringify(g.item)+'-'+g.replay+'-'+g.introAt
+ const showingHome=g.scene==='home'||guest&&g.phase==='setup'&&g.scene==='game'
  if(st.dataset.key===key&&g.phase==='task'&&g.scene==='game'&&st.querySelector('video,audio')){
  let l=st.querySelector('.lyrics');if(l)l.textContent=pages(g.item)[g.page]
- }else{
- st.innerHTML=layers+((g.scene==='home'||guest&&g.phase==='setup'&&g.scene==='game')?homeLayers:'')+scene();st.dataset.key=key;sound(g.item,st)
+ }else if(!showingHome||st.dataset.key!==key){
+ st.innerHTML=(showingHome?homeLayers:layers)+scene();st.dataset.key=key;sound(g.item,st)
  }
  syncSceneAudio(st)
  if(host){
@@ -203,24 +215,27 @@ function syncSceneAudio(stage){
  if(paused)sceneTrack.audio.pause()
  else if(sceneTrack.audio.paused&&!sceneTrack.audio.ended)sceneTrack.audio.play().catch(()=>{})
 }
-let audio
+let battleSounds, effectRun=0
 function effect(result){
  if(!levels.effects)return
- try{
- audio??=new AudioContext()
- const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
- osc.type=result==='Мимо'?'sine':'triangle'
- osc.frequency.setValueAtTime(result==='Мимо'?680:200,now)
- osc.frequency.exponentialRampToValueAtTime(42,now+.36)
- gain.gain.setValueAtTime(.0026*levels.effects,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.5)
- osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.51)
- }catch{}
+ battleSounds??=Object.fromEntries(['shot','hit','miss'].map(kind=>[kind,new Audio('effect-'+kind+'.wav')]))
+ const run=++effectRun
+ for(const player of Object.values(battleSounds)){
+  player.pause()
+  player.currentTime=0
+  player.volume=levels.effects/100
+ }
+ const impact=battleSounds[result==='Мимо'?'miss':'hit']
+ const shot=battleSounds.shot
+ const playImpact=()=>{if(run===effectRun&&levels.effects){impact.volume=levels.effects/100;impact.play().catch(()=>{})}}
+ shot.onended=playImpact
+ shot.play().catch(playImpact)
 }
 function update(x){
  if(host&&x)windowButtons(x.expanded);if(drag&&x?.phase==='setup'){deferred=x;return}if(drag){drag=deferred=null;cleanDrag()}
  if(!x||g&&x.rev<g.rev)return
  if(x.phase==='setup'&&sel>=x.teams[edit]?.ships.length)sel=-1; if(g?.phase!==x.phase||g?.turn!==x.turn||g?.n!==x.n||g?.m!==x.m||x.last?.k!==g?.last?.k){aim=sel=-1;stats=own=false}
- let shot=x.last&&x.teams.reduce((v,t)=>v+t.shots.length,0)
+ let shot=x.last?x.teams.reduce((v,t)=>v+t.shots.length,0):0
  g=x;render()
  if(shot&&shot>oldShot&&!phone){if(host)effect(g.last.result);
  let el=$('.last');if(el)el.animate([{boxShadow:'inset 0 0 20px white',scale:1.55},{boxShadow:'inset 0 0 0 transparent',scale:1}],{duration:650})
@@ -235,7 +250,7 @@ async function cell(el,right=false){
  let j=d.ships.findIndex(s=>s.includes(k))
  if(j>=0){sel=j;if(right)return rotate();render()}
  else if(sel>=0){let s=d.ships[sel];await action('move',{t,k,j:sel,v:s[1]===s[0]+n})}
- }else if(g.phase==='battle'&&t===1-g.turn&&(!phone||g.turn===g.me)&&!d.shots.includes(k)){
+ }else if(g.phase==='battle'&&t===1-g.turn&&(!phone||g.turn===g.me)&&!d.shots.includes(k)&&!FleetWater.waterAround(n,d.dead).has(k)){
  aim=k
  if(phone)render()
  else if(right){render();modal('<h3>'+coord(k)+'</h3>'+btn('shoot','Выстрелить',true)+btn('mark','Оставить прицел')+btn('cancel','Назад'))}
@@ -433,8 +448,8 @@ function setupScene(){
  let t=edit,f=g.teams[t].ships
  return '<div class="yard"><div><h2>'+names[t]+'</h2>'+grid(t,true)+'</div><div class="berth"><h2>Док · '+f.filter(s=>s.length).length+' из '+f.length+'</h2>'+dock(t)+btn('direction',vertical?'Вертикально':'Горизонтально',vertical,g.ready[t])+'<small>'+(g.ready[t]?'Флот готов':incomplete(t)?'Перетащите корабль на поле':'Перетащите корабль сюда, чтобы снять с поля')+'</small></div></div>'
 }
-function phoneSetup(t,top){
- return top+row('<h3>Расстановка</h3>',names[t])+grid(t,true)+dock(t)+nav(btn('direction',vertical?'Вдоль ↓':'Вдоль →',vertical),btn('clear','В док',false,g.ready[t]),btn('shuffle','Случайно',false,g.ready[t]))+btn('ready',g.ready[t]?'Изменить':'Готово',true,incomplete(t))
+function phoneSetup(t){
+ return grid(t,true)+dock(t)+'<div class="phone-bottom"><h3>Расстановка · '+names[t]+'</h3>'+nav(btn('direction',vertical?'Вдоль ↓':'Вдоль →',vertical),btn('clear','В док',false,g.ready[t]),btn('shuffle','Случайно',false,g.ready[t]))+btn('ready',g.ready[t]?'Изменить':'Готово',true,incomplete(t))+'</div>'
 }
 function candidate(j,k,v,offset){
  let len=lengths()[j],x=k%n-(v?0:offset),y=Math.floor(k/n)-(v?offset:0)
@@ -508,10 +523,10 @@ document.addEventListener('click',e=>{if(g?.phase==='setup'&&e.target.closest('[
 
 onresize=()=>{fit();fitStudio()};fit()
 if(phone){
- document.body.className='phone';shell.innerHTML='Подключение…'
+ document.body.className='phone';shell.innerHTML=phoneLoading('Подключение…')
  for(let ev of ['gesturestart','gesturechange','gestureend','dragstart'])document.addEventListener(ev,e=>e.preventDefault())
  addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})
- if(remotePhone){startRemotePhone({update,status(value){online=value;if(g)render();else shell.textContent=value?'Ожидание ведущего…':'Подключение к ведущему…'}}).then(send=>{relayAction=send}).catch(()=>notice('Не удалось открыть интернет-пульт'))}
+ if(remotePhone){startRemotePhone({update,status(value){const changed=online!==value;online=value;if(g){if(changed)render()}else shell.innerHTML=phoneLoading(value?'Ожидание ведущего…':'Подключение к ведущему…')}}).then(send=>{relayAction=send}).catch(()=>notice('Не удалось открыть интернет-пульт'))}
  else {
  let id=sessionStorage.fleetId||(sessionStorage.fleetId=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'))
  src=location.search+'&id='+id
