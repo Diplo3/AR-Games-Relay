@@ -28,7 +28,7 @@
   .body.buzzerView{position:absolute;inset:0;display:block;padding:0;text-align:center}
   .buzzerView h1,.buzzerView .status,.buzzerView .dial,.buzzerView .personalScore,.buzzerView .back,.buzzerView .notice{position:absolute;left:50%;transform:translate(-50%,-50%);margin:0}
   .buzzerView h1{top:22.5%;width:86%;font-size:clamp(21px,min(11vw,6dvh),52px);line-height:1.02;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-  .buzzerView .status{top:30%;width:85%;font-size:clamp(10px,3vw,15px)}
+  .buzzerView .status{top:calc(49% - min(40%,19.5dvh,187.5px) - .8em);width:85%;font-size:clamp(10px,3vw,15px);line-height:1}
   .buzzerView .status:empty{display:none}
   .buzzerView .dial{top:49%;width:min(80%,39dvh,375px);height:auto}
   .buzzerView .dial>button{font-size:clamp(15px,min(8vw,4.7dvh),38px)}
