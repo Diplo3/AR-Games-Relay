@@ -5,7 +5,8 @@ const key = 'majority:lan:' + room;
 let token = sessionStorage.getItem(key) || '';
 let state;
 let choice;
-let pending = false;
+let pending = null;
+let requestVersion = 0;
 const status = document.querySelector('#status');
 const play = document.querySelector('#play');
 const score = document.createElement('div');
@@ -90,7 +91,11 @@ async function call(path, body) {
   if (window.majorityInternet) return window.majorityInternet(path, body);
   const url = new URL(path, location.origin);
   url.searchParams.set('room', room);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  try {
   const response = await fetch(url, {
+    cache: 'no-store', signal: controller.signal,
     method: body ? 'POST' : 'GET',
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -98,6 +103,7 @@ async function call(path, body) {
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Нет связи с ведущим.');
   return data;
+  } finally { clearTimeout(timeout); }
 }
 
 function registration() {
@@ -152,7 +158,7 @@ function render() {
   if (state.mode === 'elimination' && state.eliminated) {
     play.replaceChildren(node('h1', 'Вы зритель этого режима', 'waiting')); return;
   }
-  if (state.vote || state.phase !== 'vote' || Date.now() >= state.deadline) {
+  if (state.vote || state.phase !== 'vote') {
     play.replaceChildren(node('h1', state.vote ? 'Ответ принят' : 'Голосование закрыто', 'waiting'));
     return;
   }
@@ -172,17 +178,26 @@ function render() {
   }
   submit.addEventListener('click', async () => {
     if (!choice || pending) return;
-    pending = submit.disabled = true;
+    const request = { roundId: state.roundId, letter: choice };
+    pending = request;
+    submit.disabled = true;
     try {
-      await call('/vote', { roundId: state.roundId, letter: choice });
+      await call('/vote', request);
       await sync();
     } catch (error) { status.textContent = error.message; }
-    finally { pending = false; if (submit.isConnected) submit.disabled = false; }
+    finally {
+      if (pending === request) {
+        pending = null;
+        const current = play.querySelector('.confirm');
+        if (current && state.roundId === request.roundId) current.disabled = !choice;
+      }
+    }
   });
   play.replaceChildren(node('h1', state.question), list, submit);
 }
 
 async function sync() {
+  const version = ++requestVersion;
   let next = await call('/state');
   if (!next.registered && !next.registration.name && !next.registration.team && !joining) {
     joining = true;
@@ -192,9 +207,13 @@ async function sync() {
       next = await call('/state');
     } finally { joining = false; }
   }
+  if (version !== requestVersion) return;
+  // The host is authoritative. A phone clock may differ by minutes.
+  const shouldChoose = next.registered && next.phase === 'vote' && !next.vote &&
+    !(next.mode === 'elimination' && next.eliminated);
   const changed = !state || JSON.stringify(next.registration) !== JSON.stringify(state.registration) || ['registered', 'roundId', 'phase', 'vote', 'eliminated'].some(key => next[key] !== state[key]) ||
-    (next.phase === 'vote' && Date.now() >= next.deadline && play.querySelector('.guest-answers'));
-  if (state?.roundId !== next.roundId) choice = null;
+    (shouldChoose !== !!play.querySelector('.guest-answers'));
+  if (state?.roundId !== next.roundId) { choice = null; pending = null; }
   state = next;
   updateScore(next);
   updateRoundInfo(next);
@@ -202,9 +221,19 @@ async function sync() {
   if (changed) render();
 }
 
+let timer;
+let polling = false;
 async function poll() {
+  if (polling) return;
+  polling = true;
+  clearTimeout(timer);
   try { await sync(); }
   catch (error) { status.textContent = error.message; }
-  setTimeout(poll, 1000);
+  polling = false;
+  timer = setTimeout(poll, 800 + Math.random() * 350);
 }
+window.addEventListener('online', poll);
+window.addEventListener('pageshow', poll);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+window.addEventListener('majority-state', poll);
 poll();

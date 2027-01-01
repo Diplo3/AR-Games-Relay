@@ -14,6 +14,7 @@
     role: 'player', clientId: identity, gameId: 'majority.live', room, storage: sessionStorage,
     onState(message) { connection = message; },
     onGameState(message) {
+      queueMicrotask(() => window.dispatchEvent(new Event('majority-state')));
       if (message.clientId !== identity) { common = message.state; return; }
       personal = message.state;
       if (!pending) return;
@@ -39,8 +40,13 @@
     return new Promise((resolve, reject) => {
       const action = path === '/join' ? 'majority.join' : 'majority.vote';
       const id = crypto.randomUUID();
+      if (pending && path === '/vote' && pending.path === path && pending.roundId !== body.roundId) {
+        clearTimeout(pending.timer);
+        pending.reject(new Error('Раунд сменился.'));
+        pending = null;
+      }
       if (pending || !client.ready || !client.sendCommand(action, { ...body, requestId: id })) { reject(new Error(connection)); return; }
-      pending = { path, id, letter: body?.letter, resolve, reject, timer: setTimeout(() => {
+      pending = { path, id, roundId:body?.roundId, letter: body?.letter, resolve, reject, timer: setTimeout(() => {
         pending = null;
         reject(new Error('Ведущий ещё не подтвердил запрос.'));
       }, 8000) };
