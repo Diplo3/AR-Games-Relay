@@ -51,9 +51,11 @@
  .body h1,.score span,.teams button,.answer{overflow:hidden;text-overflow:ellipsis}
  
  .phone{grid-template-rows:auto minmax(0,1fr) auto;--footer-row:clamp(34px,6.6dvh,54px);--footer-gap:clamp(5px,1.3dvh,11px);--content-gap:clamp(5px,1.4dvh,13px)}
- .phone::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#ff2538aa,transparent 11%,transparent 89%,#ff2538aa);opacity:.2;animation:edgeGlow 8s ease-in-out infinite alternate}
- @keyframes edgeGlow{from{opacity:.12}to{opacity:.35}}
- @media(prefers-reduced-motion:reduce){.phone::before{animation:none;opacity:.17}}
+.phone{position:relative;isolation:isolate}
+.phone::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:0;background:linear-gradient(90deg,#ff454c 0,#ff263ab3 1%,#f1143533 4%,transparent 10%,transparent 90%,#f1143533 96%,#ff263ab3 99%,#ff454c 100%);box-shadow:inset 3px 0 10px -5px #ff5b56,inset -3px 0 10px -5px #ff5b56;opacity:.5;animation:edgeGlow 5s ease-in-out infinite alternate}
+.phone>*{z-index:1}
+@keyframes edgeGlow{from{opacity:.22}to{opacity:.97}}
+@media(prefers-reduced-motion:reduce){.phone::before{animation:none;opacity:.6}}
  .phone .body,.phone .body.buzzerView{position:relative;inset:auto;display:grid;align-content:center;justify-items:center;gap:var(--content-gap);min-height:0;overflow:hidden;padding:0 6px}
  .body.buzzerView h1,.body.buzzerView .status,.body.buzzerView .dial,.body.buzzerView .notice{position:static;transform:none;margin:0}
  .phone .body h1{width:min(95%,370px);line-height:1.08;font-size:clamp(17px,7vw,35px)}
